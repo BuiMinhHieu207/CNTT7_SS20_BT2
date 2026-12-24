@@ -1,63 +1,45 @@
-# BT3 – Galaxy Showtimes CLI
+# Phân tích và thiết kế: lịch suất chiếu CGV
 
-## 1. Phân tích Input/Output
+## 1. Input / Output
 
-| Chức năng | Input | Output / xử lý lỗi |
-|---|---|---|
-| Xem | 1 (giờ) hoặc 2 (ghế) | Danh sách đã xếp, số lượt; 0 ghế hiện Hết vé; lựa chọn khác báo lỗi menu phụ |
-| Thêm | Mã, tên phim, giờ, ghế | Chuẩn hóa mã thành chữ hoa, thêm cuối lịch; mã trống/trùng, tên trống, giờ sai, ghế ngoài 0–200 hoặc không nguyên đều bị từ chối |
-| Đặt | Mã, số vé | Trừ ghế nếu mã tồn tại, số vé nguyên 1–10 và đủ ghế; nếu không, báo lỗi và giữ nguyên lịch |
-| Thoát | 4 | In Tạm biệt! và kết thúc |
-
-Giờ hợp lệ có đúng hai chữ số giờ, dấu hai chấm và hai chữ số phút, từ 08:00 đến 23:59. Các chuỗi 07:59, 24:00, 9:15, 09:60, 09-15, chữ đều sai. Mã s1 và S1 được coi là một. Suất hết vé không thể đặt thêm. Hai suất cùng khóa được so theo mã tăng dần. Lịch đã xếp chạy một lượt với ít nhất hai suất; lịch lệch một cặp kề nhau chạy hai lượt với ít nhất ba suất. Xem không thay đổi thứ tự nhập hoặc dữ liệu gốc.
+| Chức năng | Dữ liệu nhập | Kết quả khi hợp lệ | Thông báo lỗi |
+|---|---|---|---|
+| Xem lịch | Tiêu chí 1, 2 hoặc 3 | In danh sách suất theo thứ tự tương ứng | `Lỗi: Tiêu chí phải là 1, 2 hoặc 3` |
+| Đặt vé | Mã suất, số vé | Trừ ghế trống và in số ghế còn lại | Không có suất, hết vé hoặc số vé không hợp lệ |
+| Xem suất còn vé | Không cần nhập thêm | In các suất có ghế trống theo giờ tăng | Không có lỗi dữ liệu |
+| Thoát | Chọn 4 | In `Tạm biệt!` và kết thúc | — |
 
 ## 2. Luồng chương trình
 
-Khởi tạo make_shows; lặp in menu, đọc lựa chọn. Với chức năng xem, đọc menu phụ rồi gọi bubble_sort và in kết quả. Với thêm/đặt, đọc dữ liệu, kiểm tra toàn bộ điều kiện trước khi thay đổi lịch. Bắt ValueError, in `Lỗi: ...` rồi quay lại menu. Chọn 4 thì thoát. Lựa chọn chính sai cũng quay lại menu. Hàm nghiệp vụ không nhập hoặc in dữ liệu.
+1. Tạo danh sách suất chiếu bằng `make_shows()`.
+2. Lặp và in menu chính.
+3. Nếu chọn 1: in menu tiêu chí, gọi `sort_shows()` và in kết quả.
+4. Nếu chọn 2: nhập mã suất và số vé, gọi `book()`.
+5. Nếu chọn 3: gọi `still_open()` và in danh sách còn vé.
+6. Nếu chọn 4: thông báo tạm biệt và dừng vòng lặp.
+7. Lựa chọn menu không hợp lệ thì in thông báo lỗi và quay lại menu.
 
-## 3. Bubble sort có cờ
+## 3. Khóa tuple của ba tiêu chí, chạy tay tiêu chí 2
 
-Khóa theo giờ: `(giờ, mã.upper())`; khóa theo ghế: `(-ghế, mã.upper())`. Suất a đứng trước b nếu khóa a nhỏ hơn khóa b theo thứ tự tuple. Dùng giờ dạng HH:MM cố định nên so chuỗi tương đương so thời gian.
+- Tiêu chí 1: `(s[2], s[3])` — giờ tăng, sau đó phòng tăng.
+- Tiêu chí 2: `(-s[4], s[2], s[3])` — ghế trống giảm, sau đó giờ tăng, rồi phòng tăng.
+- Tiêu chí 3: `(s[1], s[2])` — tên phim A-Z, sau đó giờ tăng.
 
-- B1: Chép từng hàng của lịch gốc; đặt số lượt bằng 0.
-- B2: Đặt end = n-1. Nếu end <= 0 thì trả kết quả.
-- B3: Đặt swapped = False, tăng số lượt.
-- B4: Duyệt i từ 0 đến end-1. Nếu suất i+1 đứng trước suất i, đổi chỗ và đặt swapped = True.
-- B5: Nếu swapped = False, dừng; nếu không, giảm end và quay lại B2.
-- B6: Trả bản chép đã xếp và số lượt.
+Với tiêu chí 2:
+- S02 có 120 ghế → đứng đầu.
+- S05 có 80 ghế → đứng thứ hai.
+- S03, S06, S01 cùng 42 ghế → so tiếp giờ: S03 (09:15) trước S06 và S01 (19:30); cùng 19:30 thì phòng 1 của S06 trước phòng 3 của S01.
+- S04 có 0 ghế → cuối cùng.
 
-```mermaid
-flowchart TD
- A[Bắt đầu: chép lịch, end=n-1, lượt=0] --> B{end > 0?}
- B -- Không --> H[Trả lịch và số lượt]
- B -- Có --> C[swapped=False; tăng lượt; i=0]
- C --> D{i < end?}
- D -- Có --> E{Suất i+1 đứng trước i?}
- E -- Có --> F[Đổi chỗ; swapped=True]
- E -- Không --> G[Tăng i]
- F --> G
- G --> D
- D -- Không --> I{swapped?}
- I -- Không --> H
- I -- Có --> J[Giảm end]
- J --> B
-```
+Kết quả: `S02, S05, S03, S06, S01, S04`.
 
-## 4. Chạy tay theo giờ
+## 4. Vì sao reverse=True sai
 
-| Lượt | Danh sách sau lượt (mã) | Cờ swapped |
-|---|---|---|
-| Ban đầu | S1 S2 S3 S4 S5 | — |
-| 1 | S2 S3 S4 S1 S5 | True |
-| 2 | S2 S4 S3 S1 S5 | True |
-| 3 | S2 S4 S3 S1 S5 | False |
+`reverse=True` đảo chiều toàn bộ khóa sắp xếp. Nếu khóa là `(ghế, giờ, phòng)`, khi đảo chiều thì cả giờ và phòng cũng giảm dần. Bài yêu cầu chỉ ghế trống giảm dần, còn giờ và phòng vẫn tăng dần. Vì vậy dùng khóa `(-s[4], s[2], s[3])` và không truyền `reverse=True`.
 
-Lượt 1 đưa S1 qua S2, S3, S4. Lượt 2 đổi S3 và S4. Lượt 3 không đổi chỗ, xác nhận phần chưa cố định đã đúng thứ tự; cờ False cho phép dừng. Theo ghế cũng chạy 3 lượt trên dữ liệu mẫu.
+## 5. Big-O, sorted và list.sort()
 
-## 5. Độ phức tạp và bảo toàn dữ liệu
-
-Tốt nhất n-1 phép so sánh, O(n); xấu nhất n(n-1)/2, O(n²). Bộ nhớ O(n) cho bản chép. Chép từng hàng tránh chia sẻ list con: đặt vé trên lịch gốc sau khi lấy kết quả không làm đổi kết quả đã trả. Không dùng sort() hoặc sorted().
-
-## 6. Kiểm thử
-
-Chạy `python kiem_tra.py` và `python main.py`. Bộ kiểm thử tự xây dựng vì chưa có code khung hoặc trình chấm gốc; chữ ký hàm được chọn theo nghiệp vụ. Với danh sách 0 hoặc 1 suất, thuật toán không cần lượt so sánh nào.
+- `sorted()` có độ phức tạp thời gian trung bình và xấu nhất `O(n log n)`, tạo danh sách mới và giữ nguyên danh sách gốc.
+- `list.sort()` cũng có độ phức tạp `O(n log n)` nhưng sắp xếp trực tiếp trên danh sách ban đầu.
+- Bài yêu cầu không sửa lịch gốc nên dùng `sorted()`.
+- Mỗi tiêu chí chỉ gọi `sorted()` một lần; với 20.000 suất, thuật toán `O(n log n)` đáp ứng yêu cầu hiệu năng.
